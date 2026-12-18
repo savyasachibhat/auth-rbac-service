@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AuthRbac.Api/AuthRbac.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AuthRbac.Tests/AuthRbac.Tests.csproj" />
+  </Folder>
+</Solution>
