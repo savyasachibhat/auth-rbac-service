@@ -56,7 +56,7 @@ public static class DbSeeder
 
         await db.SaveChangesAsync();
 
-        const string adminEmail = "admin@authrbac.local";
+        const string adminEmail = "priya@authrbac.local";
         if (!await db.Users.AnyAsync(u => u.Email == adminEmail))
         {
             var adminRole = await db.Roles.FirstAsync(r => r.Name == "Admin");
@@ -64,8 +64,8 @@ public static class DbSeeder
             {
                 Email = adminEmail,
                 PasswordHash = passwordHasher.Hash("Admin@12345"),
-                FirstName = "Demo",
-                LastName = "Admin",
+                FirstName = "Priya",
+                LastName = "Sharma",
             };
             admin.UserRoles.Add(new UserRole { Role = adminRole });
             db.Users.Add(admin);

@@ -1,54 +1,54 @@
 # Auth & RBAC Service
 
-A standalone authentication/authorization API built with ASP.NET Core 10 and SQL Server (EF Core). Project 1 of a [backend portfolio](../../ROADMAP.md) focused on demonstrating backend depth rather than CRUD.
+A login and permissions API built with ASP.NET Core 10 and SQL Server. This is project 1 of a [backend portfolio](../../ROADMAP.md). The goal is to show real backend skills, not just basic CRUD.
 
-## What this demonstrates
+## What this project shows
 
-- **JWT access tokens + rotating refresh tokens.** Access tokens are short-lived (15 min) and self-contained (roles/permissions are embedded as claims, so authorization never needs a DB round trip). Refresh tokens are long-lived (7 days), stored only as a SHA-256 hash, and rotated on every use — reusing an old refresh token after it's been rotated is rejected.
-- **Role-based authorization** — `[Authorize(Roles = "Admin,Manager")]` on `GET /api/users`.
-- **Policy-based authorization** — a custom `PermissionRequirement`/`PermissionAuthorizationHandler` checks a `permission` claim on the token (e.g. `users.delete`), independent of role name. See `DELETE /api/users/{id}`.
-- **Resource-level (ownership) checks** — `GET/PUT /api/users/{id}` let a user act on their own record; acting on someone else's requires the `users.read`/`users.write` permission. This is enforced in the controller, not just role attributes.
-- **Permissions decoupled from roles** — permissions (`users.read`, `users.write`, `users.delete`) are rows in the DB, mapped to roles via a join table, so access can change without a code deploy.
+- **Login tokens (JWT) plus refresh tokens.** The login token lasts 15 minutes and carries the user's roles and permissions inside it, so checking access never needs a database lookup. The refresh token lasts 7 days. It is saved in the database as a hash, not as plain text, and a new one is issued every time it is used — reusing an old refresh token is rejected.
+- **Role-based access** — for example, only users with the `Admin` or `Manager` role can call `GET /api/users`.
+- **Permission-based access** — some actions, like `DELETE /api/users/{id}`, check for a specific permission on the token (such as `users.delete`) instead of checking the role name directly.
+- **Ownership checks** — a user can always view or edit their own profile. To view or edit someone else's, they need the right permission. This check happens in the code, not just through a role attribute.
+- **Permissions kept separate from roles** — permissions (`users.read`, `users.write`, `users.delete`) are stored in the database and linked to roles through a join table. A role is just a named group of permissions. This means access rules can change without changing or redeploying any code.
 
-## Architecture decisions
+## Why it's built this way
 
-- **Custom auth instead of ASP.NET Core Identity.** Identity hides most of the JWT/hashing/RBAC mechanics this project exists to demonstrate. Password hashing uses BCrypt directly; everything else (tokens, roles, permissions) is hand-rolled on purpose.
-- **Permissions as JWT claims, not a DB lookup per request.** Keeps the hot path (every authorized request) stateless. The tradeoff: a permission change doesn't take effect for a user until their next login/refresh (their current access token still has the old claims) — acceptable for a 15-minute token lifetime.
-- **Refresh tokens are hashed at rest.** Only the hash is stored; the raw value is returned to the client once and never persisted, so a DB leak doesn't hand out usable tokens.
-- **EF Core InMemory for integration tests, SQL Server for everything else.** `Program.cs` checks `db.Database.IsRelational()` before deciding between `MigrateAsync()` (SQL Server) and `EnsureCreatedAsync()` (InMemory) so the same startup code seeds both correctly.
+- **Login is built by hand instead of using ASP.NET Core Identity.** Identity would hide the exact parts (tokens, hashing, roles) this project is meant to show. Passwords are hashed with BCrypt; everything else is written from scratch on purpose.
+- **Permissions are stored inside the token, not looked up from the database on every request.** This keeps every request fast and simple. The downside: if a user's permissions change, they won't see the change until they log in again or refresh their token. Since tokens only last 15 minutes, this delay is small and acceptable.
+- **Refresh tokens are hashed before being saved.** Only the hash is stored in the database. The real token is given to the user once and never saved anywhere else — so even if the database leaks, the tokens in it are useless.
+- **Tests use an in-memory database; the real app uses SQL Server.** `Program.cs` checks which kind of database it's connected to, and runs the right setup step for each one — real migrations for SQL Server, a simple "create" step for the in-memory one used in tests.
 
 ## Running locally
 
-Requires the .NET 10 SDK. The default connection string in `appsettings.json` points at **SQL Server LocalDB** (`(localdb)\MSSQLLocalDB`), which ships with Visual Studio / SQL Server tooling on Windows and needs no separate setup — the app creates the database and applies migrations automatically on startup.
+You need the .NET 10 SDK installed. The connection string in `appsettings.json` points to SQL Server LocalDB, which comes with Visual Studio and SQL Server tools on Windows. You don't need to set anything up — the app creates the database and tables automatically the first time it runs.
 
 ```bash
 cd src/AuthRbac.Api
 dotnet run
 ```
 
-Swagger UI is available at `/swagger` in the Development environment. Use the "Authorize" button with just the raw access token (no `Bearer ` prefix needed — Swashbuckle adds it).
+You can try the API at `/swagger`. Click the "Authorize" button and paste in just the access token — you don't need to add the word "Bearer" in front of it.
 
 A demo admin account is seeded automatically:
 
 | Email | Password |
 |---|---|
-| `admin@authrbac.local` | `Admin@12345` |
+| `priya@authrbac.local` | `Admin@12345` |
 
-**Note:** the JWT secret key in `appsettings.json` is a placeholder. For anything beyond local experimentation, override it via `dotnet user-secrets set "Jwt:SecretKey" "<a long random value>"` or an environment variable — never commit a real secret.
+**Note:** the JWT secret key in `appsettings.json` is just a placeholder, not a real secret. If you use this outside of local testing, set a real secret key with `dotnet user-secrets set "Jwt:SecretKey" "<a long random value>"` or an environment variable. Never commit a real secret key.
 
 ## API
 
-| Method | Route | Auth |
+| Method | Route | Who can call it |
 |---|---|---|
-| POST | `/api/auth/register` | none |
-| POST | `/api/auth/login` | none |
-| POST | `/api/auth/refresh` | none (refresh token in body) |
-| POST | `/api/auth/revoke` | none (refresh token in body) |
-| GET | `/api/users/me` | any authenticated user |
+| POST | `/api/auth/register` | anyone |
+| POST | `/api/auth/login` | anyone |
+| POST | `/api/auth/refresh` | anyone (refresh token in body) |
+| POST | `/api/auth/revoke` | anyone (refresh token in body) |
+| GET | `/api/users/me` | any logged-in user |
 | GET | `/api/users` | role `Admin` or `Manager` |
-| GET | `/api/users/{id}` | self, or `users.read` permission |
-| PUT | `/api/users/{id}` | self (name only), or `users.write` permission (also role/active-status) |
-| DELETE | `/api/users/{id}` | `users.delete` permission |
+| GET | `/api/users/{id}` | yourself, or someone with the `users.read` permission |
+| PUT | `/api/users/{id}` | yourself (name only), or someone with `users.write` (can also change role/active status) |
+| DELETE | `/api/users/{id}` | someone with the `users.delete` permission |
 
 ## Tests
 
@@ -56,11 +56,11 @@ A demo admin account is seeded automatically:
 dotnet test
 ```
 
-17 tests covering unit-level token/password-hashing logic and integration-level 200/401/403 behavior across the auth and RBAC endpoints, run against EF Core's InMemory provider via `WebApplicationFactory<Program>` (no SQL Server required to run the suite).
+There are 17 tests. Some test small pieces, like password hashing and token creation. Others test the full API — checking that the right requests return 200, 401, or 403. The tests use an in-memory database, so you don't need SQL Server to run them.
 
 ## EF Core migrations
 
-The `dotnet-ef` CLI is pinned as a local tool (`dotnet-tools.json`) rather than installed globally:
+The `dotnet-ef` command-line tool is installed just for this project (see `dotnet-tools.json`), not installed globally on your machine:
 
 ```bash
 dotnet tool restore
@@ -89,4 +89,4 @@ backend/
 
 ## Next steps (not yet done)
 
-Docker, CI/CD (GitHub Actions), and a deployed live link are cross-cutting items planned for every project in the portfolio — see [ROADMAP.md](../../ROADMAP.md).
+Docker, automatic testing on every push (CI/CD), and putting this online with a live link are still to do. These are planned for every project in the portfolio — see [ROADMAP.md](../../ROADMAP.md).

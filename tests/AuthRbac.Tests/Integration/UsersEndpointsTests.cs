@@ -8,7 +8,7 @@ namespace AuthRbac.Tests.Integration;
 
 public class UsersEndpointsTests : IAsyncLifetime
 {
-    private const string AdminEmail = "admin@authrbac.local";
+    private const string AdminEmail = "priya@authrbac.local";
     private const string AdminPassword = "Admin@12345";
 
     private CustomWebApplicationFactory _factory = null!;
