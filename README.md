@@ -67,6 +67,38 @@ dotnet tool restore
 dotnet tool run dotnet-ef migrations add <Name> --project src/AuthRbac.Api --startup-project src/AuthRbac.Api --output-dir Data/Migrations
 ```
 
+## Tools, packages & software
+
+**Software & runtime**
+
+| Item | Version | Why it's used |
+|---|---|---|
+| .NET SDK / ASP.NET Core | `net10.0` | Builds and runs the Web API |
+| SQL Server LocalDB | Local dev | Stores users, roles, permissions, and hashed refresh tokens with no server setup |
+| `dotnet-ef` (local tool) | `10.0.1` | Creates and applies database migrations for this repo only (see `dotnet-tools.json`) |
+
+**Backend packages**
+
+| Package | Version | Why it's used |
+|---|---|---|
+| `BCrypt.Net-Next` | `4.2.0` | Hashes and verifies passwords safely instead of storing plain text |
+| `Microsoft.AspNetCore.Authentication.JwtBearer` | `10.0.1` | Reads and validates JWT access tokens on every protected request |
+| `Microsoft.EntityFrameworkCore.SqlServer` | `10.0.1` | Connects Entity Framework Core to SQL Server |
+| `Microsoft.EntityFrameworkCore.Design` | `10.0.1` | Lets `dotnet-ef` generate migrations from our C# models |
+| `Swashbuckle.AspNetCore` | `11.0.1` | Serves the Swagger UI so you can test endpoints and pass JWT tokens in the browser |
+| `System.Security.Cryptography.Pkcs` | `9.0.23` | Explicit version pin for cryptographic support needed by SQL Server/signing libraries |
+
+**Testing packages**
+
+| Package | Version | Why it's used |
+|---|---|---|
+| `xunit` | `2.9.3` | Runs unit and integration tests |
+| `xunit.runner.visualstudio` | `3.1.4` | Lets `dotnet test` and Visual Studio discover and run xUnit tests |
+| `Microsoft.NET.Test.Sdk` | `17.14.1` | Core test runner platform used by `dotnet test` |
+| `Microsoft.AspNetCore.Mvc.Testing` | `10.0.1` | Boots the real API in memory so tests make real HTTP calls and check 200/401/403 |
+| `Microsoft.EntityFrameworkCore.InMemory` | `10.0.1` | Replaces SQL Server during tests so `dotnet test` needs no real database |
+| `coverlet.collector` | `6.0.4` | Collects code coverage data when running tests |
+
 ## Folder structure
 
 ```
